@@ -20,17 +20,36 @@ pub fn is_timer_window_visible(app: &AppHandle) -> bool {
 
 /// Shows or hides the floating window. When shown, the window is moved to
 /// the primary display if its saved position is on a disconnected display.
+///
+/// A hidden window is destroyed rather than hidden, and created again (from
+/// the `timer` entry of `tauri.conf.json`) when shown. On macOS a hidden,
+/// transparent always-on-top window could still be left on screen invisibly
+/// and swallow clicks meant for the apps below it; a window that does not
+/// exist cannot. `tauri-plugin-window-state` restores the position and size
+/// of the new window.
 pub fn set_timer_window_visible(app: &AppHandle, visible: bool) -> tauri::Result<()> {
-    let Some(window) = timer_window(app) else {
-        return Ok(());
-    };
     if visible {
+        let window = match timer_window(app) {
+            Some(window) => window,
+            None => create_timer_window(app)?,
+        };
         ensure_on_screen(&window)?;
         window.show()?;
-    } else {
-        window.hide()?;
+    } else if let Some(window) = timer_window(app) {
+        window.destroy()?;
     }
     Ok(())
+}
+
+fn create_timer_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == TIMER_WINDOW)
+        .ok_or(tauri::Error::WindowNotFound)?;
+    WebviewWindowBuilder::from_config(app, config)?.build()
 }
 
 /// Opens the settings window, or focuses it if already open.

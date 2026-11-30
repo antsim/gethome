@@ -58,7 +58,8 @@ pub fn run() -> Result<(), tauri::Error> {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the floating window (e.g. Cmd+W) only hides it.
+            // Closing the floating window (e.g. Cmd+W) hides it the same way
+            // as the tray menu does, so that the saved setting follows.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == windows::TIMER_WINDOW {
                     api.prevent_close();
