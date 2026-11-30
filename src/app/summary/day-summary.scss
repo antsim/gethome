@@ -108,8 +108,12 @@ h1 {
   text-align: left;
   transition: background 0.15s;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: rgb(var(--accent-rgb) / 0.1);
+  }
+
+  &:disabled {
+    opacity: 1;
   }
 
   &:focus-visible {
@@ -186,17 +190,6 @@ h1 {
 
   strong {
     font-variant-numeric: tabular-nums;
-  }
-}
-
-.copy-all {
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: rgb(var(--accent-rgb) / 0.15);
-  color: rgb(var(--accent-rgb));
-
-  &:hover:not(:disabled) {
-    background: rgb(var(--accent-rgb) / 0.28);
   }
 }
 

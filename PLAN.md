@@ -331,6 +331,7 @@ Toggl 2.0 (`focus.toggl.com`) on eri tuote kuin Toggl Track, ja sillä on oma AP
 - Jos Toggl hylkää loppuajan (HTTP 4xx, esim. jos tulevaa aikaa ei sallita), ajastin pysäytetään heti tavalliseen tapaan.
 - Jos työtä jatketaan ennen tulevaa loppuaikaa, Toggl Trackissa edellisen kirjauksen loppu siirretään ensin jatkamishetkeen (yksi ylimääräinen `PUT`), jotta kirjaukset eivät mene päällekkäin. Toggl 2.0:ssa päättyneen kirjauksen muokkauskutsua ei ole vielä otettu käyttöön, joten siellä uusi kirjaus vain käynnistetään.
 - Raja on vakio `FINISH_DAY_WINDOW_SECS` (`engine/compute.rs`).
+- **Yleistys ylityöhön:** sama logiikka koskee kaikkia pysäytyksiä (⏸ ja ⏹ *Lopeta työpäivä*). Tavoitteena on päivän tavoite tai, jos se on jo täynnä, tehdyn ajan seuraava täysi puolituntinen. Jos siihen on alle 15 min, kirjaus päätetään siihen hetkeen. Muuten ajastin pysäytetään heti, ja yhteenveto pyöristää kokonaisuuden alaspäin lähimpään puoleen tuntiin. Esim. ylityössä 7:50 tehtynä kirjaus päättyy 8:00 kohdalle, mutta 7:40 tehtynä ajastin pysähtyy heti ja kirjattavaksi tulee 7,5 h. Tämä koskee myös päiviä, joiden tavoite on 0 h.
 
 **Päivän kirjaukset (tuntikirjausten kopiointi)**
 
@@ -347,7 +348,7 @@ Päivän päätteeksi tunnit kirjataan Togglesta yrityksen omaan järjestelmää
   2. Jokainen taski saa ensin aikansa alaspäin pyöristettynä puoleen tuntiin. Puuttuvat puolituntiset jaetaan suurimman jäännöksen menetelmällä (tasatilanteessa pidempi taski, sitten aiempi). Rivit ovat aina tasa- tai puolitunteja, ja niiden summa on kokonaismäärä.
   3. Nollaan pyöristyvät taskit (tyypillisesti alle 15 min) jätetään pois.
 - Rivit ovat siinä järjestyksessä, jossa taskeja on tehty. Rivillä näkyy myös todellinen Toggl-aika.
-- Rivin klikkaus kopioi `tunnit<TAB>kuvaus`, esim. `1,5` + tab + `Code review` (desimaalipilkku). *Kopioi kaikki* kopioi kaikki rivit rivinvaihdoin. Kopioidut rivit merkitään ✓:llä. Merkintä poistuu, jos rivin tunnit muuttuvat.
+- Rivin klikkaus kopioi pelkän kuvauksen (selitteen). Tunnit näkyvät rivillä desimaalipilkulla (esim. `1,5`), ja ne kirjoitetaan järjestelmään käsin. Yrityksen järjestelmä ei hyväksynyt liitettyä `tunnit<TAB>kuvaus`-muotoa, joten myös *Kopioi kaikki* poistettiin. Rivillä ilman kuvausta ei ole kopioitavaa. Kopioidut rivit merkitään ✓:llä. Merkintä poistuu, jos rivin tunnit muuttuvat.
 - Leikepöytä: `tauri-plugin-clipboard-manager`, jota kutsutaan Rustista komennolla `copy_to_clipboard`.
 - Uusia API-kutsuja ei tarvita. `DayState` säilyttää päivän päättyneet kirjaukset (`segments`) ja käynnissä olevan kirjauksen kuvauksen.
 - Päivän tavoite on aina tasa- tai puolituntinen. Validointi hylkää muut arvot, ja vanhat tallennetut arvot pyöristetään lähimpään puoleen tuntiin.

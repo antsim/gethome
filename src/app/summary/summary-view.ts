@@ -14,7 +14,7 @@ export interface SummaryRow {
   hasDescription: boolean;
   /** Actual tracked time, e.g. `3:41`. */
   worked: string;
-  /** What a click copies: hours, a tab and the Toggl description. */
+  /** What a click copies: the Toggl description (empty: nothing to copy). */
   copyText: string;
 }
 
@@ -26,8 +26,6 @@ export interface SummaryView {
   totals: string;
   total: string;
   rows: SummaryRow[];
-  /** All rows, one per line. */
-  copyAllText: string;
   running: boolean;
 }
 
@@ -36,9 +34,12 @@ export function formatHours(minutes: number): string {
   return (minutes / 60).toFixed(1).replace('.', ',');
 }
 
-/** The tab-separated line pasted into the timesheet. */
+/**
+ * What is pasted into the timesheet: the description only. The hours are
+ * typed in by hand (the timesheet does not accept a pasted tab).
+ */
 export function copyLine(task: SummaryTask): string {
-  return `${formatHours(task.bookedMinutes)}\t${task.description}`;
+  return task.description;
 }
 
 export function toSummaryView(summary: DaySummary): SummaryView {
@@ -56,7 +57,6 @@ export function toSummaryView(summary: DaySummary): SummaryView {
     totals: `Togglessa ${formatDuration(summary.workedSecs, false)} → kirjataan ${total}`,
     total,
     rows,
-    copyAllText: rows.map((row) => row.copyText).join('\n'),
     running: summary.running,
   };
 }

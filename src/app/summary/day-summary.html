@@ -38,8 +38,9 @@
               type="button"
               class="task"
               [class.copied]="copied().has(row.key)"
-              [class.flash]="flash() === row.key || flash() === 'all'"
-              [title]="'Kopioi: ' + row.hours + ' ⇥ ' + row.title"
+              [class.flash]="flash() === row.key"
+              [disabled]="!row.hasDescription"
+              [title]="row.hasDescription ? 'Kopioi selite' : 'Ei kopioitavaa selitettä'"
               (click)="copy(row)"
             >
               <span class="hours">{{ row.hours }}</span>
@@ -50,7 +51,7 @@
                   Kopioitu
                 } @else if (copied().has(row.key)) {
                   ✓
-                } @else {
+                } @else if (row.hasDescription) {
                   ⧉
                 }
               </span>
@@ -66,9 +67,6 @@
       <span data-tauri-drag-region
         >Yhteensä <strong>{{ v.total }}</strong></span
       >
-      <button type="button" class="copy-all" [disabled]="v.rows.length === 0" (click)="copyAll()">
-        {{ flash() === 'all' ? 'Kopioitu ✓' : 'Kopioi kaikki' }}
-      </button>
     </footer>
   } @else {
     <p class="empty">Ladataan…</p>

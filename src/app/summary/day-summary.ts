@@ -18,7 +18,7 @@ const ERROR_VISIBLE_MS = 5000;
 
 /**
  * The day's tasks rounded to half hours, shown in the expanded floating
- * window. Clicking a row copies `hours<TAB>description` for the timesheet.
+ * window. Clicking a row copies its description for the timesheet.
  */
 @Component({
   selector: 'app-day-summary',
@@ -40,7 +40,7 @@ export class DaySummaryPanel {
     return summary ? toSummaryView(summary) : null;
   });
   protected readonly copied = this.summaryState.copied;
-  /** Key of the row that was just copied, or `'all'`. */
+  /** Key of the row that was just copied. */
   protected readonly flash = signal<string | null>(null);
   protected readonly announcement = signal('');
   protected readonly error = signal<string | null>(null);
@@ -61,15 +61,7 @@ export class DaySummaryPanel {
   protected async copy(row: SummaryRow): Promise<void> {
     if (await this.copyText(row.copyText)) {
       this.summaryState.markCopied(row.key);
-      this.showFlash(row.key, `Kopioitu: ${row.hours} h ${row.title}`);
-    }
-  }
-
-  protected async copyAll(): Promise<void> {
-    const view = this.view();
-    if (view && view.rows.length > 0 && (await this.copyText(view.copyAllText))) {
-      this.summaryState.markCopied(...view.rows.map((row) => row.key));
-      this.showFlash('all', 'Kaikki rivit kopioitu');
+      this.showFlash(row.key, `Kopioitu: ${row.title}`);
     }
   }
 
