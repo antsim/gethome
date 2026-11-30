@@ -258,6 +258,10 @@ impl AppService {
             apply_autostart(app, new.autostart)?;
         }
         if new.timer_window_visible != old.timer_window_visible {
+            if !new.timer_window_visible {
+                // Restore the compact size first so that window-state keeps it.
+                self.close_summary(app)?;
+            }
             windows::set_timer_window_visible(app, new.timer_window_visible)?;
         }
         self.repository.save_settings(&new)?;

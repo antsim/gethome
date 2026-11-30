@@ -299,6 +299,7 @@ Suunnitelmaa tarkennettiin toteutuksen aikana seuraavasti.
 - ETA (`eta`) annetaan vain tilassa `Working`, ei ylityön aikana.
 - Asetukset on jaettu kolmeen tiedostoon: `settings/mod.rs` (malli ja validointi), `settings/persistence.rs` (store) ja `settings/secrets.rs` (Keychain).
 - Kelluvan ikkunan näkyvyys tallennetaan omiin asetuksiin (`timerWindowVisible`). `window-state` tallentaa vain sijainnin ja koon.
+- Piilotettu kelluva ikkuna tuhotaan, ja se luodaan uudelleen (`tauri.conf.json`:n `timer`-määrittelystä, `create: false`), kun se näytetään. Pelkkä piilotus jätti macOS:llä joskus näkymättömän, muiden päällä pysyvän ikkunan, joka esti klikkaukset sen alla oleviin sovelluksiin. `window-state` palauttaa uuden ikkunan sijainnin ja koon.
 - Pysäytyksen ja käynnistyksen jälkeen tehdään tarkistushaku seuraavalla sekuntitikillä.
 - Uusia komentoja: `clear_api_token`, `test_connection`, `open_settings` ja `list_timezones`.
 

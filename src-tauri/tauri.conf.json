@@ -15,6 +15,7 @@
     "windows": [
       {
         "label": "timer",
+        "create": false,
         "title": "Työaikalaskuri",
         "width": 260,
         "height": 120,
