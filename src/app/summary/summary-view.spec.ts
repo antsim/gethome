@@ -21,8 +21,8 @@ describe('formatHours', () => {
 });
 
 describe('copyLine', () => {
-  it('copies hours, a tab and the description', () => {
-    expect(copyLine(summary.tasks[0])).toBe('4,0\tKoodaus: GetHome');
+  it('copies only the description', () => {
+    expect(copyLine(summary.tasks[0])).toBe('Koodaus: GetHome');
   });
 });
 
@@ -34,15 +34,11 @@ describe('toSummaryView', () => {
     expect(view.rows[0]).toMatchObject({ hours: '4,0', title: 'Koodaus: GetHome', worked: '3:41' });
   });
 
-  it('labels a task without description but copies it empty', () => {
+  it('labels a task without description and has nothing to copy', () => {
     const row = toSummaryView(summary).rows[1];
     expect(row.title).toBe('(ei kuvausta)');
     expect(row.hasDescription).toBe(false);
-    expect(row.copyText).toBe('3,5\t');
-  });
-
-  it('copies all rows on separate lines', () => {
-    expect(toSummaryView(summary).copyAllText).toBe('4,0\tKoodaus: GetHome\n3,5\t');
+    expect(row.copyText).toBe('');
   });
 
   it('changes the row key when the booked time changes', () => {

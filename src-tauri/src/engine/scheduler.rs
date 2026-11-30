@@ -235,16 +235,21 @@ impl SyncEngine {
     /// Stops the running timer. The UI is updated optimistically before the
     /// request; a full sync verifies the result on the next tick.
     ///
-    /// If less than [`FINISH_DAY_WINDOW_SECS`] of the day's target is left,
-    /// the entry is ended in the future, at the moment the target is reached
-    /// so the user can wrap up a little early. If Toggl refuses that end
-    /// time, the timer stops now instead.
+    /// With `complete_day` (finishing the day, not a pause): if less than
+    /// [`FINISH_DAY_WINDOW_SECS`] is left to the day's target (or, in
+    /// overtime, to the next full half hour), the entry is ended in the
+    /// future, at that moment, so the user can wrap up a little early. If
+    /// Toggl refuses that end time, the timer stops now instead.
     ///
     /// [`FINISH_DAY_WINDOW_SECS`]: super::compute::FINISH_DAY_WINDOW_SECS
-    pub async fn stop_timer(&mut self, targets: &WeeklyTargets) -> Result<(), ControlError> {
+    pub async fn stop_timer(
+        &mut self,
+        complete_day: Option<&WeeklyTargets>,
+    ) -> Result<(), ControlError> {
         let now = self.clock.now().trunc_subsecs(0);
         let today = DayBounds::containing(now, self.tz);
-        let mut completion = day_completion_stop(self.day.as_ref(), now, self.tz, targets);
+        let mut completion = complete_day
+            .and_then(|targets| day_completion_stop(self.day.as_ref(), now, self.tz, targets));
         let stop_at = completion.unwrap_or(now);
 
         let previous = self.day.clone();
@@ -262,7 +267,7 @@ impl SyncEngine {
         let mut result = match completion {
             Some(stop) => {
                 log::info!(
-                    "{} s left of the target; ending the entry at {stop}",
+                    "{} s left to a full half hour; ending the entry at {stop}",
                     (stop - now).num_seconds()
                 );
                 self.client

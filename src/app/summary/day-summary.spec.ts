@@ -45,24 +45,23 @@ describe('DaySummaryPanel', () => {
     expect(element.textContent).toContain('Yhteensä 3,0 h');
   });
 
-  it('copies a row as hours, tab and description and marks it copied', async () => {
+  it('copies the description of a row and marks it copied', async () => {
     const element = await render();
     const row = element.querySelectorAll<HTMLButtonElement>('.task')[1];
     row.click();
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
 
-    expect(copyToClipboard).toHaveBeenCalledWith('1,0\tPalaveri');
+    expect(copyToClipboard).toHaveBeenCalledWith('Palaveri');
     expect(row.classList).toContain('copied');
   });
 
-  it('copies all rows at once', async () => {
+  it('cannot copy a task without description', async () => {
+    summary.tasks[1].description = '';
     const element = await render();
-    element.querySelector<HTMLButtonElement>('.copy-all')!.click();
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-
-    expect(copyToClipboard).toHaveBeenCalledWith('2,0\tKoodaus\n1,0\tPalaveri');
-    expect(element.querySelectorAll('.task.copied')).toHaveLength(2);
+    const row = element.querySelectorAll<HTMLButtonElement>('.task')[1];
+    expect(row.disabled).toBe(true);
+    expect(row.textContent).toContain('(ei kuvausta)');
+    summary.tasks[1].description = 'Palaveri';
   });
 });

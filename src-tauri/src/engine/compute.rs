@@ -8,10 +8,13 @@ use super::calendar::DayBounds;
 use super::state::{DayState, SyncStatus, SyncWarning, TimerStatus};
 use crate::settings::WeeklyTargets;
 
-/// Pausing with less than this much of the target left stops the timer at
-/// the moment the target is reached instead of now. See
+/// Finishing the day with less than this much left to the next full half
+/// hour of the day stops it at that half hour instead of now. See
 /// [`day_completion_stop`].
 pub const FINISH_DAY_WINDOW_SECS: i64 = 15 * 60;
+
+/// The day's work is booked in half hours (see `summary.rs`).
+const HALF_HOUR_SECS: i64 = 30 * 60;
 
 /// Sent to the UI as the `timer-state` event once per second.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -87,12 +90,14 @@ pub fn compute(
     }
 }
 
-/// When the timer is paused at `now`, the time it should be stopped at so
-/// that the day's target is exactly reached.
+/// When the day is finished at `now`, the time the timer should stop at so
+/// that the day ends on a full half hour.
 ///
-/// Returns `Some` only while a timer is running and less than
-/// [`FINISH_DAY_WINDOW_SECS`] of the target is left: the user is wrapping up
-/// a bit early and wants the day to be full. Otherwise the timer stops now.
+/// The goal is the day's target or, in overtime, the next full half hour of
+/// worked time. Returns `Some` only while a timer is running and less than
+/// [`FINISH_DAY_WINDOW_SECS`] is left to the goal: the user is wrapping up a
+/// bit early and wants the day to be full. Otherwise the timer stops now
+/// (and the summary rounds the total down).
 pub fn day_completion_stop(
     day: Option<&DayState>,
     now: DateTime<Utc>,
@@ -100,9 +105,12 @@ pub fn day_completion_stop(
     targets: &WeeklyTargets,
 ) -> Option<DateTime<Utc>> {
     let vm = compute(day, &SyncStatus::default(), now, tz, targets);
-    let wrapping_up =
-        vm.status == TimerStatus::Working && vm.remaining_secs < FINISH_DAY_WINDOW_SECS;
-    wrapping_up.then(|| now + Duration::seconds(vm.remaining_secs))
+    if !vm.running {
+        return None;
+    }
+    let next_half_hour = (vm.worked_secs + HALF_HOUR_SECS - 1) / HALF_HOUR_SECS * HALF_HOUR_SECS;
+    let left = vm.target_secs.max(next_half_hour) - vm.worked_secs;
+    (left > 0 && left < FINISH_DAY_WINDOW_SECS).then(|| now + Duration::seconds(left))
 }
 
 #[cfg(test)]
@@ -274,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn pause_near_the_end_stops_when_the_target_is_reached() {
+    fn finishing_near_the_end_stops_when_the_target_is_reached() {
         // 7:30 target, started 08:00: the day is full at 15:30.
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 16)), Some(at(5, 15, 30)));
@@ -285,17 +293,32 @@ mod tests {
     }
 
     #[test]
-    fn pause_with_fifteen_minutes_or_more_left_stops_now() {
+    fn finishing_with_fifteen_minutes_or_more_left_stops_now() {
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 15)), None);
         assert_eq!(completion_stop(&day, at(5, 12, 0)), None);
     }
 
     #[test]
-    fn pause_after_the_target_stops_now() {
+    fn finishing_on_a_full_half_hour_stops_now() {
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 30)), None);
         assert_eq!(completion_stop(&day, at(5, 16, 0)), None);
+    }
+
+    #[test]
+    fn overtime_is_completed_to_the_next_half_hour() {
+        // Started 08:00: 7:50 worked at 15:50, 10 min to 8:00.
+        let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
+        assert_eq!(completion_stop(&day, at(5, 15, 50)), Some(at(5, 16, 0)));
+        assert_eq!(completion_stop(&day, at(5, 16, 20)), Some(at(5, 16, 30)));
+    }
+
+    #[test]
+    fn overtime_with_fifteen_minutes_or_more_to_the_half_hour_stops_now() {
+        let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
+        assert_eq!(completion_stop(&day, at(5, 15, 40)), None);
+        assert_eq!(completion_stop(&day, at(5, 16, 15)), None);
     }
 
     #[test]
@@ -312,12 +335,19 @@ mod tests {
     }
 
     #[test]
-    fn completion_stop_needs_a_running_timer_and_a_target() {
+    fn completion_stop_needs_a_running_timer() {
         let on_break = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), Some(at(5, 15, 25)))]);
         assert_eq!(completion_stop(&on_break, at(5, 15, 26)), None);
+    }
 
-        // Saturday has a zero target: any work is overtime.
+    #[test]
+    fn work_on_a_zero_target_day_is_completed_to_a_half_hour() {
+        // Saturday has a zero target: 0:20 worked, 10 min to 0:30.
         let saturday = day_of((2026, 1, 10), &[entry(1, at(10, 10, 0), None)]);
+        assert_eq!(
+            completion_stop(&saturday, at(10, 10, 20)),
+            Some(at(10, 10, 30))
+        );
         assert_eq!(completion_stop(&saturday, at(10, 10, 5)), None);
     }
 }

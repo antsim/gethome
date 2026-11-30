@@ -19,16 +19,18 @@ is running, the countdown stops and the app shows **"Tauolla"** (on a break).
 - Time left in the menu bar. It updates every second, also while the window is hidden.
 - A frameless, always-on-top window. You can drag it to an external display, for example, and it remembers its position.
 - Stop and resume the Toggl timer directly from the app.
-- When you pause with less than 15 minutes of the day's target left, the
-  entry ends at the moment the target is reached instead of now. You can
-  shut down a little early and still have a full day. If you resume before
+- When you finish the day (⏹, "Lopeta työpäivä") with less than 15
+  minutes left to the day's target (or, in overtime, to the next full half
+  hour), the entry ends at that moment instead of now. You can shut down a
+  little early and still have a full day. Pausing (⏸) always stops the
+  timer now. If you resume before
   that time, the entry ends when you resume instead (Toggl Track; with
   Toggl 2.0 the new entry simply starts).
 - Day summary for timesheets ("Päivän kirjaukset", the day's entries):
   today's Toggl entries grouped by description and rounded to half
   hours so that they add up to the day's total (rounded to the nearest
-  half hour). Click a row to copy `hours<TAB>description` (e.g.
-  `1,5` + tab + `Code review`), or copy all rows at once. The summary opens when the
+  half hour). Click a row to copy its description; the hours are shown
+  next to it for typing in. The summary opens when the
   target is reached, from the ⏹ button ("Lopeta työpäivä", finish the
   day), from 📋 or from the menu bar.
 - A daily target per weekday in half hours (default Mon–Fri 7:30, Sat–Sun 0 h).

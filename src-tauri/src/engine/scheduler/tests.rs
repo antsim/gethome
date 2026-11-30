@@ -316,7 +316,7 @@ async fn stop_timer_updates_state_optimistically_and_verifies() {
 
     h.engine.tick().await;
     h.engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
 
@@ -342,7 +342,7 @@ async fn failed_stop_restores_previous_state() {
     let before = h.snapshot().day;
     assert!(h
         .engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .is_err());
     assert_eq!(h.snapshot().day, before);
@@ -461,7 +461,7 @@ fn local(h: u32, m: u32) -> DateTime<Utc> {
 }
 
 #[tokio::test]
-async fn pause_near_the_end_ends_the_entry_when_the_target_is_reached() {
+async fn finishing_near_the_end_ends_the_entry_when_the_target_is_reached() {
     let mut h = Harness::new().await;
     mount(&h.server, ENTRIES, json_entries(&[running_entry(7)])).await;
     // 7:30 target from 08:00 is full at 15:30 local = 13:30 UTC.
@@ -484,7 +484,7 @@ async fn pause_near_the_end_ends_the_entry_when_the_target_is_reached() {
     h.engine.tick().await;
     h.clock.set(local(15, 20));
     h.engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
 
@@ -495,7 +495,7 @@ async fn pause_near_the_end_ends_the_entry_when_the_target_is_reached() {
 }
 
 #[tokio::test]
-async fn pause_with_more_time_left_stops_now() {
+async fn finishing_with_more_time_left_stops_now() {
     let mut h = Harness::new().await;
     mount(&h.server, ENTRIES, json_entries(&[running_entry(7)])).await;
     Mock::given(method("PATCH"))
@@ -513,7 +513,7 @@ async fn pause_with_more_time_left_stops_now() {
     h.engine.tick().await;
     h.clock.set(local(15, 15));
     h.engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
     assert_eq!(
@@ -557,7 +557,7 @@ async fn resuming_before_the_scheduled_end_moves_it_back() {
     h.engine.tick().await;
     h.clock.set(local(15, 20));
     h.engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
     h.clock.set(local(15, 25));
@@ -601,7 +601,7 @@ async fn focus_engine(server: &MockServer) -> (SyncEngine, Arc<ManualClock>) {
 const FOCUS_STOP: &str = "/organizations/10/workspaces/20/tracking/stop";
 
 #[tokio::test]
-async fn toggl_2_pause_near_the_end_sends_the_end_time() {
+async fn toggl_2_finishing_near_the_end_sends_the_end_time() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path(FOCUS_STOP))
@@ -616,7 +616,7 @@ async fn toggl_2_pause_near_the_end_sends_the_end_time() {
 
     clock.set(local(15, 20));
     engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
 
@@ -648,7 +648,7 @@ async fn refused_end_time_falls_back_to_stopping_now() {
 
     clock.set(local(15, 20));
     engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
 
@@ -680,7 +680,7 @@ async fn toggl_2_resume_before_the_scheduled_end_just_starts() {
 
     clock.set(local(15, 20));
     engine
-        .stop_timer(&WeeklyTargets::default())
+        .stop_timer(Some(&WeeklyTargets::default()))
         .await
         .expect("stopped");
     clock.set(local(15, 25));
@@ -688,4 +688,29 @@ async fn toggl_2_resume_before_the_scheduled_end_just_starts() {
 
     let day = engine.subscribe().borrow().day.clone().expect("day");
     assert_eq!(day.running.and_then(|r| r.id), Some(4));
+}
+
+#[tokio::test]
+async fn pause_near_the_end_of_the_day_stops_now() {
+    let mut h = Harness::new().await;
+    mount(&h.server, ENTRIES, json_entries(&[running_entry(7)])).await;
+    Mock::given(method("PATCH"))
+        .and(path("/workspaces/1/time_entries/7/stop"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&h.server)
+        .await;
+    Mock::given(method("PUT"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&h.server)
+        .await;
+
+    h.engine.tick().await;
+    h.clock.set(local(15, 20));
+    h.engine.stop_timer(None).await.expect("stopped");
+    assert_eq!(
+        h.snapshot().day.and_then(|d| d.last_stop),
+        Some(local(15, 20))
+    );
 }
