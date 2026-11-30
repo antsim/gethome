@@ -8,7 +8,7 @@ use super::calendar::DayBounds;
 use super::state::{DayState, SyncStatus, SyncWarning, TimerStatus};
 use crate::settings::WeeklyTargets;
 
-/// Stopping the timer with less than this much left to the next full half
+/// Finishing the day with less than this much left to the next full half
 /// hour of the day stops it at that half hour instead of now. See
 /// [`day_completion_stop`].
 pub const FINISH_DAY_WINDOW_SECS: i64 = 15 * 60;
@@ -90,7 +90,7 @@ pub fn compute(
     }
 }
 
-/// When the timer is stopped at `now`, the time it should be stopped at so
+/// When the day is finished at `now`, the time the timer should stop at so
 /// that the day ends on a full half hour.
 ///
 /// The goal is the day's target or, in overtime, the next full half hour of
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn pause_near_the_end_stops_when_the_target_is_reached() {
+    fn finishing_near_the_end_stops_when_the_target_is_reached() {
         // 7:30 target, started 08:00: the day is full at 15:30.
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 16)), Some(at(5, 15, 30)));
@@ -293,14 +293,14 @@ mod tests {
     }
 
     #[test]
-    fn pause_with_fifteen_minutes_or_more_left_stops_now() {
+    fn finishing_with_fifteen_minutes_or_more_left_stops_now() {
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 15)), None);
         assert_eq!(completion_stop(&day, at(5, 12, 0)), None);
     }
 
     #[test]
-    fn pause_on_a_full_half_hour_stops_now() {
+    fn finishing_on_a_full_half_hour_stops_now() {
         let day = day_of((2026, 1, 5), &[entry(1, at(5, 8, 0), None)]);
         assert_eq!(completion_stop(&day, at(5, 15, 30)), None);
         assert_eq!(completion_stop(&day, at(5, 16, 0)), None);

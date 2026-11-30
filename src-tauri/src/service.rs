@@ -49,7 +49,8 @@ type Reply<T> = oneshot::Sender<T>;
 
 enum EngineCommand {
     Refresh(Reply<Result<RefreshOutcome, TogglError>>),
-    Stop(WeeklyTargets, Reply<Result<(), ControlError>>),
+    /// `Some(targets)` completes the day (see `SyncEngine::stop_timer`).
+    Stop(Option<WeeklyTargets>, Reply<Result<(), ControlError>>),
     Resume(Reply<Result<(), ControlError>>),
     TokenChanged(Option<i64>),
     TimeZoneChanged(Tz),
@@ -188,9 +189,15 @@ impl AppService {
         Ok(())
     }
 
-    /// Stops the timer (if running) and opens the day summary.
+    /// Stops the timer (if running), completing the day to a full half hour
+    /// when that is near, and opens the day summary.
     pub async fn finish_day(&self, app: &AppHandle) -> Result<(), AppError> {
-        match self.stop_timer().await {
+        let targets = self.settings.borrow().daily_targets;
+        let stopped = self
+            .request(|reply| EngineCommand::Stop(Some(targets), reply))
+            .await
+            .and_then(|result| result.map_err(AppError::from));
+        match stopped {
             Ok(()) | Err(AppError::Control(ControlError::NotRunning)) => {}
             Err(err) => return Err(err),
         }
@@ -330,10 +337,10 @@ impl AppService {
         Ok(self.request(EngineCommand::Refresh).await??)
     }
 
+    /// Pauses: stops the timer now, without rounding.
     pub async fn stop_timer(&self) -> Result<(), AppError> {
-        let targets = self.settings.borrow().daily_targets;
         Ok(self
-            .request(|reply| EngineCommand::Stop(targets, reply))
+            .request(|reply| EngineCommand::Stop(None, reply))
             .await??)
     }
 
@@ -401,7 +408,7 @@ async fn run_engine(mut engine: SyncEngine, mut commands: mpsc::Receiver<EngineC
                     let _ = reply.send(engine.refresh_now().await);
                 }
                 Some(EngineCommand::Stop(targets, reply)) => {
-                    let _ = reply.send(engine.stop_timer(&targets).await);
+                    let _ = reply.send(engine.stop_timer(targets.as_ref()).await);
                 }
                 Some(EngineCommand::Resume(reply)) => {
                     let _ = reply.send(engine.resume_timer().await);

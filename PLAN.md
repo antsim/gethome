@@ -324,14 +324,15 @@ Toggl 2.0 (`focus.toggl.com`) on eri tuote kuin Toggl Track, ja sillä on oma AP
 - Sovellus lukee yhden workspacen eli sen, jonka `landing-workspace` palauttaa.
 - Yleinen korjaus: jos ajastin on käynnistetty ennen haettua aikaväliä, `current`-kirjaus otetaan tilaan suoraan, jotta seuraava pollaus ei käynnistä uutta täyttä hakua.
 
-**Päivän täyttäminen tauolle siirryttäessä**
+**Päivän täyttäminen työpäivää lopetettaessa**
 
-- Jos tauko (⏸) painetaan, kun päivän tavoitteesta on jäljellä **alle 15 min**, käynnissä oleva kirjaus päätetään tulevaisuuteen eli siihen hetkeen, jolloin tavoite täyttyy. Näin koneen voi sulkea hieman etuajassa ja päivä on silti täysi. Jos aikaa on 15 min tai enemmän tai tavoite on jo täynnä, ajastin pysäytetään heti normaalisti.
+- Jos työpäivä lopetetaan (⏹ *Lopeta työpäivä*; alun perin tauko ⏸), kun päivän tavoitteesta on jäljellä **alle 15 min**, käynnissä oleva kirjaus päätetään tulevaisuuteen eli siihen hetkeen, jolloin tavoite täyttyy. Näin koneen voi sulkea hieman etuajassa ja päivä on silti täysi. Jos aikaa on 15 min tai enemmän tai tavoite on jo täynnä, ajastin pysäytetään heti normaalisti.
 - Toggl Trackissa tämä tehdään kutsulla `PUT /workspaces/{wid}/time_entries/{id}` (`stop` + `duration`), Toggl 2.0:ssa kutsulla `POST …/tracking/stop` bodylla `{"end": "<aika>"}`. Pyyntöjä kuluu yhtä monta kuin tavallisessa pysäytyksessä.
 - Jos Toggl hylkää loppuajan (HTTP 4xx, esim. jos tulevaa aikaa ei sallita), ajastin pysäytetään heti tavalliseen tapaan.
 - Jos työtä jatketaan ennen tulevaa loppuaikaa, Toggl Trackissa edellisen kirjauksen loppu siirretään ensin jatkamishetkeen (yksi ylimääräinen `PUT`), jotta kirjaukset eivät mene päällekkäin. Toggl 2.0:ssa päättyneen kirjauksen muokkauskutsua ei ole vielä otettu käyttöön, joten siellä uusi kirjaus vain käynnistetään.
 - Raja on vakio `FINISH_DAY_WINDOW_SECS` (`engine/compute.rs`).
-- **Yleistys ylityöhön:** sama logiikka koskee kaikkia pysäytyksiä (⏸ ja ⏹ *Lopeta työpäivä*). Tavoitteena on päivän tavoite tai, jos se on jo täynnä, tehdyn ajan seuraava täysi puolituntinen. Jos siihen on alle 15 min, kirjaus päätetään siihen hetkeen. Muuten ajastin pysäytetään heti, ja yhteenveto pyöristää kokonaisuuden alaspäin lähimpään puoleen tuntiin. Esim. ylityössä 7:50 tehtynä kirjaus päättyy 8:00 kohdalle, mutta 7:40 tehtynä ajastin pysähtyy heti ja kirjattavaksi tulee 7,5 h. Tämä koskee myös päiviä, joiden tavoite on 0 h.
+- **Yleistys ylityöhön:** tavoitteena on päivän tavoite tai, jos se on jo täynnä, tehdyn ajan seuraava täysi puolituntinen. Jos siihen on alle 15 min, kirjaus päätetään siihen hetkeen. Muuten ajastin pysäytetään heti, ja yhteenveto pyöristää kokonaisuuden alaspäin lähimpään puoleen tuntiin. Esim. ylityössä 7:50 tehtynä kirjaus päättyy 8:00 kohdalle, mutta 7:40 tehtynä ajastin pysähtyy heti ja kirjattavaksi tulee 7,5 h. Tämä koskee myös päiviä, joiden tavoite on 0 h.
+- **Vain päivän lopetus pyöristää:** täyttö tehdään ainoastaan *Lopeta työpäivä* -toiminnossa (⏹ ja tray-valikko). Tauko (⏸ ja tray-valikon *Pysäytä ajastin*) pysäyttää ajastimen aina heti, jotta päivän aikana pidetyt tauot eivät pidennä kirjauksia. `SyncEngine::stop_timer` saa tavoitteet vain lopetettaessa.
 
 **Päivän kirjaukset (tuntikirjausten kopiointi)**
 
