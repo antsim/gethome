@@ -5,12 +5,19 @@ export type TimerTone = 'working' | 'break' | 'idle' | 'overtime';
 
 /** What the floating window renders, derived from the backend view model. */
 export interface TimerView {
+  /** Hours and minutes, e.g. `3:25` or `+0:12` in overtime. */
   time: string;
+  /** Seconds shown smaller after {@link time}, e.g. `:25`. */
+  seconds: string;
   label: string;
   detail: string | null;
   tone: TimerTone;
   /** Share of the target done, 0–1. */
   progress: number;
+  /** Worked time today, e.g. `4:05`. */
+  worked: string;
+  /** The day's target, e.g. `7:30`; `null` on a day off. */
+  target: string | null;
   warning: string | null;
   running: boolean;
   /** Whether stop/resume is possible (requires a working token). */
@@ -21,7 +28,10 @@ export interface TimerView {
 
 export function toTimerView(vm: TimerViewModel): TimerView {
   const overtime = vm.remainingSecs < 0;
-  const time = (overtime ? '+' : '') + formatDuration(vm.remainingSecs);
+  const full = formatDuration(vm.remainingSecs);
+  const split = full.lastIndexOf(':');
+  const time = (overtime ? '+' : '') + full.slice(0, split);
+  const seconds = full.slice(split);
   const progress =
     vm.targetSecs > 0 ? Math.min(1, vm.workedSecs / vm.targetSecs) : vm.workedSecs > 0 ? 1 : 0;
   const canControl = vm.syncWarning !== 'noToken' && vm.syncWarning !== 'authError';
@@ -29,7 +39,10 @@ export function toTimerView(vm: TimerViewModel): TimerView {
   const canFinish = vm.status !== 'NotStarted' && canControl;
   const base = {
     time,
+    seconds,
     progress,
+    worked: formatDuration(vm.workedSecs, false),
+    target: vm.targetSecs > 0 ? formatDuration(vm.targetSecs, false) : null,
     warning: warningText(vm),
     running: vm.running,
     canControl,

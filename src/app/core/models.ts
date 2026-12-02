@@ -22,6 +22,9 @@ export interface TimerViewModel {
   syncWarning: SyncWarning;
 }
 
+/** `settings/mod.rs` → `Theme`. `system` follows the macOS appearance. */
+export type Theme = 'system' | 'light' | 'dark';
+
 /** `settings/mod.rs` → `Settings`. */
 export interface Settings {
   /** Minutes per weekday, Monday first (7 items). */
@@ -35,6 +38,7 @@ export interface Settings {
   timerWindowVisible: boolean;
   /** Open the day summary automatically when the target is reached. */
   autoShowSummary: boolean;
+  theme: Theme;
 }
 
 /** `engine/summary.rs` → `SummaryTask`: entries with the same description. */
@@ -44,6 +48,8 @@ export interface SummaryTask {
   workedSecs: number;
   /** Rounded time to book, a positive multiple of 30. */
   bookedMinutes: number;
+  /** Whether the running timer belongs to this task. */
+  running: boolean;
 }
 
 /** `engine/summary.rs` → `DaySummary`. */

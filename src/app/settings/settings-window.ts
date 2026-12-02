@@ -22,6 +22,7 @@ import {
   type AccountInfo,
   type Settings,
   type SettingsView,
+  type Theme,
 } from '../core/models';
 import { TauriCommands, toAppError } from '../core/tauri-commands';
 import { isTauri } from '../core/tauri-env';
@@ -35,6 +36,12 @@ export const WEEKDAYS = [
   'Lauantai',
   'Sunnuntai',
 ] as const;
+
+export const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
+  { value: 'system', label: 'Järjestelmä' },
+  { value: 'light', label: 'Vaalea' },
+  { value: 'dark', label: 'Tumma' },
+];
 
 interface Feedback {
   kind: 'success' | 'error';
@@ -78,6 +85,7 @@ export class SettingsWindow implements OnInit {
   protected readonly weekdays = WEEKDAYS;
   protected readonly minOpacity = MIN_OPACITY;
   protected readonly maxOpacity = MAX_OPACITY;
+  protected readonly themes = THEME_OPTIONS;
 
   // Each <form> needs its own [formGroup]; without the directive, (ngSubmit)
   // never fires and the browser's native submit reloads the page.
@@ -92,6 +100,7 @@ export class SettingsWindow implements OnInit {
     autostart: this.fb.control(false),
     windowOpacity: this.fb.control(MAX_OPACITY),
     autoShowSummary: this.fb.control(true),
+    theme: this.fb.control<Theme>('system'),
   });
 
   protected readonly account = signal<AccountInfo | null>(null);
@@ -170,6 +179,7 @@ export class SettingsWindow implements OnInit {
       autostart: value.autostart,
       windowOpacity: value.windowOpacity,
       autoShowSummary: value.autoShowSummary,
+      theme: value.theme,
     };
     await this.run(this.saveFeedback, async () => {
       this.loaded = await this.commands.saveSettings(settings);
@@ -192,6 +202,7 @@ export class SettingsWindow implements OnInit {
       autostart: settings.autostart,
       windowOpacity: settings.windowOpacity,
       autoShowSummary: settings.autoShowSummary,
+      theme: settings.theme,
     });
   }
 

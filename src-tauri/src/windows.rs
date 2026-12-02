@@ -1,5 +1,6 @@
 //! The floating timer window and the settings window.
 
+use crate::settings::Theme;
 use tauri::{
     AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -70,81 +71,80 @@ pub fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// Logical size of the floating window while it shows the day summary.
-const SUMMARY_WIDTH: f64 = 360.0;
-/// Header, "timer running" note, total row and padding around the list.
-const SUMMARY_CHROME_HEIGHT: f64 = 168.0;
-const SUMMARY_ROW_HEIGHT: f64 = 34.0;
-const SUMMARY_MIN_HEIGHT: f64 = 240.0;
-const SUMMARY_MAX_HEIGHT: f64 = 560.0;
+/// Logical width of the floating window. The window is not resizable by
+/// hand: its height follows the content (see [`fit_timer_window`]).
+pub const TIMER_WIDTH: f64 = 324.0;
+const TIMER_MIN_HEIGHT: f64 = 80.0;
+/// Taller content (a long task list) scrolls inside the window.
+pub const TIMER_MAX_HEIGHT: f64 = 600.0;
 
-/// How to undo [`expand_timer_window`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CompactGeometry {
-    /// The user's own size of the window.
-    size: PhysicalSize<u32>,
-    /// How far the window was moved to keep the expanded window on screen.
-    shift: (i32, i32),
+/// Clamps the height requested by the view to sane limits.
+fn clamp_height(height: f64) -> f64 {
+    if height.is_finite() {
+        height.clamp(TIMER_MIN_HEIGHT, TIMER_MAX_HEIGHT)
+    } else {
+        TIMER_MIN_HEIGHT
+    }
 }
 
-/// Logical height of the summary window for `rows` tasks. Longer lists scroll.
-fn summary_height(rows: usize) -> f64 {
-    let rows = u32::try_from(rows.max(1)).unwrap_or(u32::MAX);
-    (SUMMARY_CHROME_HEIGHT + f64::from(rows) * SUMMARY_ROW_HEIGHT)
-        .clamp(SUMMARY_MIN_HEIGHT, SUMMARY_MAX_HEIGHT)
-}
-
-/// Shows the floating window at the summary size for `rows` tasks, moving it
-/// if it would extend past the screen edge. Pass the geometry returned by an
-/// earlier call to re-fit an already expanded window.
-pub fn expand_timer_window(
+/// Resizes the floating window to the logical `height` its content needs.
+///
+/// `shift` is how far the window has been moved so far to keep it on screen
+/// while it was tall. With `keep_on_screen` the window is moved further
+/// left/up if it would extend past the screen edge; without it, an earlier
+/// shift is undone. Returns the new total shift.
+pub fn fit_timer_window(
     app: &AppHandle,
-    rows: usize,
-    expanded: Option<CompactGeometry>,
-) -> tauri::Result<Option<CompactGeometry>> {
+    height: f64,
+    keep_on_screen: bool,
+    shift: (i32, i32),
+) -> tauri::Result<(i32, i32)> {
     let Some(window) = timer_window(app) else {
-        return Ok(expanded);
+        return Ok(shift);
     };
-    let mut geometry = match expanded {
-        Some(geometry) => geometry,
-        None => CompactGeometry {
-            size: window.inner_size()?,
-            shift: (0, 0),
-        },
-    };
-    let size = LogicalSize::new(SUMMARY_WIDTH, summary_height(rows))
+    let size = LogicalSize::new(TIMER_WIDTH, clamp_height(height))
         .to_physical::<u32>(window.scale_factor()?);
     if window.inner_size()? != size {
         window.set_size(size)?;
     }
-    ensure_on_screen(&window)?;
     let position = window.outer_position()?;
-    if let Some(monitor) = window.current_monitor()? {
-        let area = monitor.work_area();
-        let (dx, dy) = fit_shift(position, size, area.position, area.size);
-        if (dx, dy) != (0, 0) {
-            window.set_position(PhysicalPosition::new(position.x + dx, position.y + dy))?;
-            geometry.shift = (geometry.shift.0 + dx, geometry.shift.1 + dy);
+    let (dx, dy) = if keep_on_screen {
+        match window.current_monitor()? {
+            Some(monitor) => {
+                let area = monitor.work_area();
+                fit_shift(position, size, area.position, area.size)
+            }
+            None => (0, 0),
         }
+    } else {
+        (-shift.0, -shift.1)
+    };
+    if (dx, dy) != (0, 0) {
+        window.set_position(PhysicalPosition::new(position.x + dx, position.y + dy))?;
     }
-    window.show()?;
-    Ok(Some(geometry))
+    Ok((shift.0 + dx, shift.1 + dy))
 }
 
-/// Returns the floating window to the size it had before the summary.
-pub fn restore_timer_window(app: &AppHandle, geometry: CompactGeometry) -> tauri::Result<()> {
-    let Some(window) = timer_window(app) else {
+/// Moves the floating window by `(dx, dy)` physical pixels.
+pub fn move_timer_window(app: &AppHandle, (dx, dy): (i32, i32)) -> tauri::Result<()> {
+    if (dx, dy) == (0, 0) {
         return Ok(());
-    };
-    window.set_size(geometry.size)?;
-    if geometry.shift != (0, 0) {
+    }
+    if let Some(window) = timer_window(app) {
         let position = window.outer_position()?;
-        window.set_position(PhysicalPosition::new(
-            position.x - geometry.shift.0,
-            position.y - geometry.shift.1,
-        ))?;
+        window.set_position(PhysicalPosition::new(position.x + dx, position.y + dy))?;
     }
     Ok(())
+}
+
+/// Applies the color theme to all windows (on macOS the app appearance,
+/// which the web views follow via `prefers-color-scheme`).
+pub fn apply_theme(app: &AppHandle, theme: Theme) {
+    app.set_theme(match theme {
+        Theme::System => None,
+        Theme::Light => Some(tauri::Theme::Light),
+        Theme::Dark => Some(tauri::Theme::Dark),
+    });
 }
 
 /// How far to move a window left/up so that its right and bottom edges stay
@@ -227,10 +227,11 @@ mod tests {
     }
 
     #[test]
-    fn summary_height_grows_with_rows_within_limits() {
-        assert_eq!(summary_height(0), SUMMARY_MIN_HEIGHT);
-        assert!(summary_height(5) > summary_height(4));
-        assert_eq!(summary_height(100), SUMMARY_MAX_HEIGHT);
+    fn requested_height_is_clamped() {
+        assert_eq!(clamp_height(150.0), 150.0);
+        assert_eq!(clamp_height(10.0), TIMER_MIN_HEIGHT);
+        assert_eq!(clamp_height(5000.0), TIMER_MAX_HEIGHT);
+        assert_eq!(clamp_height(f64::NAN), TIMER_MIN_HEIGHT);
     }
 
     #[test]

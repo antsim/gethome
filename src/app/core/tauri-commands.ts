@@ -83,6 +83,11 @@ export class TauriCommands {
     return invoke('close_summary');
   }
 
+  /** Resizes the floating window to the logical height its content needs. */
+  fitTimerWindow(height: number): Promise<void> {
+    return invoke('fit_timer_window', { height });
+  }
+
   /** Stops the timer (if running) and opens the day summary. */
   finishDay(): Promise<void> {
     return invoke('finish_day');

@@ -59,10 +59,10 @@ enum EngineCommand {
 /// State of the day summary shown in the floating window.
 #[derive(Debug, Default)]
 struct SummaryState {
-    /// `Some` while the summary is open: how to restore the window.
-    expanded: Option<windows::CompactGeometry>,
-    /// Task count the window was last sized for.
-    fitted_rows: usize,
+    open: bool,
+    /// How far the window was moved to keep the open summary on screen;
+    /// undone when the summary closes.
+    shift: (i32, i32),
     /// The day for which the summary was already opened automatically.
     auto_shown_for: Option<NaiveDate>,
 }
@@ -156,36 +156,45 @@ impl AppService {
     }
 
     pub fn is_summary_open(&self) -> bool {
-        self.lock_summary().expanded.is_some()
+        self.lock_summary().open
     }
 
-    /// Expands the floating window to show the day summary.
+    /// Opens the day summary in the floating window (showing the window if
+    /// needed). The view then asks for a taller window via
+    /// [`Self::fit_timer_window`].
     ///
     /// The summary lock is never held during window operations: on macOS
     /// they wait for the main thread, which may itself wait for the lock.
     pub fn show_summary(&self, app: &AppHandle) -> Result<(), AppError> {
-        let rows = self.day_summary().tasks.len();
         if !windows::is_timer_window_visible(app) {
             self.set_timer_window_visible(app, true)?;
         }
-        let expanded = self.lock_summary().expanded;
-        if expanded.is_none() {
+        let was_open = std::mem::replace(&mut self.lock_summary().open, true);
+        if !was_open {
             app.emit(SUMMARY_VISIBILITY_EVENT, true)?;
         }
-        let geometry = windows::expand_timer_window(app, rows, expanded)?;
-        let mut summary = self.lock_summary();
-        summary.expanded = geometry;
-        summary.fitted_rows = rows;
         Ok(())
     }
 
     /// Returns the floating window to the timer view.
     pub fn close_summary(&self, app: &AppHandle) -> Result<(), AppError> {
-        let Some(geometry) = self.lock_summary().expanded.take() else {
-            return Ok(());
+        let was_open = std::mem::replace(&mut self.lock_summary().open, false);
+        if was_open {
+            app.emit(SUMMARY_VISIBILITY_EVENT, false)?;
+        }
+        Ok(())
+    }
+
+    /// Resizes the floating window to the height its content needs. While
+    /// the summary is open the window is kept on screen; afterwards it
+    /// returns to where it was.
+    pub fn fit_timer_window(&self, app: &AppHandle, height: f64) -> Result<(), AppError> {
+        let (open, shift) = {
+            let summary = self.lock_summary();
+            (summary.open, summary.shift)
         };
-        app.emit(SUMMARY_VISIBILITY_EVENT, false)?;
-        windows::restore_timer_window(app, geometry)?;
+        let shift = windows::fit_timer_window(app, height, open, shift)?;
+        self.lock_summary().shift = shift;
         Ok(())
     }
 
@@ -211,7 +220,7 @@ impl AppService {
     }
 
     /// Called by the UI loop: opens the summary once a day when the target
-    /// is reached, and keeps an open summary sized to its task count.
+    /// is reached.
     fn update_summary(&self, app: &AppHandle, vm: &TimerViewModel, settings: &Settings) {
         let today = local_date(self.clock.now(), settings.time_zone());
         let (open, auto_show) = {
@@ -221,18 +230,13 @@ impl AppService {
             if auto_show {
                 summary.auto_shown_for = Some(today);
             }
-            (summary.expanded.is_some(), auto_show)
+            (summary.open, auto_show)
         };
-        let result = if auto_show && settings.auto_show_summary && !open {
+        if auto_show && settings.auto_show_summary && !open {
             log::info!("daily target reached; opening the day summary");
-            self.show_summary(app)
-        } else if open && self.day_summary().tasks.len() != self.lock_summary().fitted_rows {
-            self.show_summary(app)
-        } else {
-            Ok(())
-        };
-        if let Err(err) = result {
-            log::warn!("could not update the day summary: {err}");
+            if let Err(err) = self.show_summary(app) {
+                log::warn!("could not open the day summary: {err}");
+            }
         }
     }
 
@@ -266,10 +270,16 @@ impl AppService {
         }
         if new.timer_window_visible != old.timer_window_visible {
             if !new.timer_window_visible {
-                // Restore the compact size first so that window-state keeps it.
+                // The window is destroyed: start with the timer view and
+                // let window-state save the position from before the shift.
                 self.close_summary(app)?;
+                let shift = std::mem::take(&mut self.lock_summary().shift);
+                windows::move_timer_window(app, (-shift.0, -shift.1))?;
             }
             windows::set_timer_window_visible(app, new.timer_window_visible)?;
+        }
+        if new.theme != old.theme {
+            windows::apply_theme(app, new.theme);
         }
         self.repository.save_settings(&new)?;
         if new.time_zone() != old.time_zone() {

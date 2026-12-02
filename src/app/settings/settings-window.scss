@@ -148,3 +148,52 @@ code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
 }
+
+.theme {
+  margin: 0 0 10px;
+  padding: 0;
+  border: none;
+
+  legend {
+    padding: 0;
+    margin-bottom: 6px;
+  }
+}
+
+// Theme picker: radio buttons styled as a segmented control.
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: rgb(var(--muted-rgb) / 0.15);
+
+  label {
+    position: relative;
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  span {
+    display: block;
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+
+  input:checked + span {
+    background: rgb(var(--surface-rgb));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    font-weight: 600;
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid rgb(var(--accent-rgb) / 0.6);
+  }
+}

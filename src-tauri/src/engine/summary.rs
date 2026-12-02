@@ -30,6 +30,8 @@ pub struct SummaryTask {
     pub worked_secs: i64,
     /// Rounded time to book, a positive multiple of 30.
     pub booked_minutes: i64,
+    /// Whether the running timer belongs to this task.
+    pub running: bool,
 }
 
 /// The day's tasks, in the order they were first worked on.
@@ -83,7 +85,15 @@ pub fn day_summary(day: Option<&DayState>, now: DateTime<Utc>, tz: Tz) -> DaySum
                 description: description.to_owned(),
                 worked_secs: secs,
                 booked_minutes: 0,
+                running: false,
             }),
+        }
+    }
+
+    if let Some(entry) = running {
+        let key = description_key(entry.description.as_deref());
+        for task in tasks.iter_mut().filter(|t| t.description == key) {
+            task.running = true;
         }
     }
 
@@ -280,6 +290,8 @@ mod tests {
         let summary = day_summary(Some(&day), at(11, 0), Helsinki);
         assert!(summary.running);
         assert_eq!(booked(&summary), [("Koodaus", 120), ("Palaveri", 60)]);
+        let running: Vec<bool> = summary.tasks.iter().map(|t| t.running).collect();
+        assert_eq!(running, [false, true]);
     }
 
     #[test]

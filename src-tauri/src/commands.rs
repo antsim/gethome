@@ -100,6 +100,16 @@ pub fn show_summary(app: AppHandle, service: State<'_, AppService>) -> CommandRe
     service.show_summary(&app)
 }
 
+/// Called by the floating window whenever its content height changes.
+#[tauri::command]
+pub fn fit_timer_window(
+    app: AppHandle,
+    service: State<'_, AppService>,
+    height: f64,
+) -> CommandResult<()> {
+    service.fit_timer_window(&app, height)
+}
+
 #[tauri::command]
 pub fn close_summary(app: AppHandle, service: State<'_, AppService>) -> CommandResult<()> {
     service.close_summary(&app)
