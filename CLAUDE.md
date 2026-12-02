@@ -39,7 +39,7 @@ src-tauri/src/
   error.rs            AppError → { code, message } (Finnish message for the UI)
   clock.rs            Clock trait (SystemClock, ManualClock for tests)
   tray.rs             Tray title formatting + menu
-  windows.rs          Floating timer window (+ summary size) and settings window
+  windows.rs          Floating timer window (content-sized), settings window, theme
   engine/
     calendar.rs       Local-day bounds (DST-safe)
     state.rs          DayState built from time entries, SyncStatus
@@ -61,7 +61,7 @@ src-tauri/src/
 src/app/
   core/               Models, typed invoke wrappers, state services (signals)
   timer/              Floating window view (+ pure timer-view.ts mapping)
-  summary/            Day summary shown in the expanded floating window
+  summary/            Day summary shown below the timer when opened
   settings/           Settings window (reactive forms)
 ```
 

@@ -90,6 +90,17 @@
 
     <section aria-labelledby="display-heading">
       <h2 id="display-heading">Näyttö</h2>
+      <fieldset class="theme">
+        <legend>Teema</legend>
+        <div class="segmented">
+          @for (option of themes; track option.value) {
+            <label>
+              <input type="radio" formControlName="theme" [value]="option.value" />
+              <span>{{ option.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
       <label class="check">
         <input type="checkbox" formControlName="showSeconds" />
         Näytä sekunnit menu barissa

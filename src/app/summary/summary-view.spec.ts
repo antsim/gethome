@@ -1,5 +1,5 @@
 import type { DaySummary } from '../core/models';
-import { copyLine, formatDateLabel, formatHours, toSummaryView } from './summary-view';
+import { copyLine, formatDateLabel, formatHours, splitTitle, toSummaryView } from './summary-view';
 
 const summary: DaySummary = {
   date: '2026-11-26',
@@ -7,8 +7,13 @@ const summary: DaySummary = {
   bookedMinutes: 450,
   running: false,
   tasks: [
-    { description: 'Koodaus: GetHome', workedSecs: 3 * 3600 + 41 * 60, bookedMinutes: 240 },
-    { description: '', workedSecs: 2 * 3600 + 10 * 60, bookedMinutes: 210 },
+    {
+      description: 'Koodaus: GetHome',
+      workedSecs: 3 * 3600 + 41 * 60,
+      bookedMinutes: 240,
+      running: true,
+    },
+    { description: '', workedSecs: 2 * 3600 + 10 * 60, bookedMinutes: 210, running: false },
   ],
 };
 
@@ -30,8 +35,16 @@ describe('toSummaryView', () => {
   it('shows booked and tracked time for each task', () => {
     const view = toSummaryView(summary);
     expect(view.dateLabel).toBe('to 26.11.');
-    expect(view.totals).toBe('Togglessa 7:32 → kirjataan 7,5 h');
-    expect(view.rows[0]).toMatchObject({ hours: '4,0', title: 'Koodaus: GetHome', worked: '3:41' });
+    expect(view.tracked).toBe('7:32');
+    expect(view.total).toBe('7,5 h');
+    expect(view.rows[0]).toMatchObject({
+      hours: '4,0',
+      title: 'Koodaus: GetHome',
+      name: 'Koodaus: GetHome',
+      code: null,
+      worked: '3:41',
+      running: true,
+    });
   });
 
   it('labels a task without description and has nothing to copy', () => {
@@ -48,6 +61,26 @@ describe('toSummaryView', () => {
       tasks: [{ ...summary.tasks[0], bookedMinutes: 270 }],
     }).rows[0].key;
     expect(after).not.toBe(before);
+  });
+});
+
+describe('splitTitle', () => {
+  it('splits leading ticket codes from the text', () => {
+    expect(splitTitle('BLI362126 T362334 Pakkauslistan korjaukset')).toEqual({
+      code: 'BLI362126 · T362334',
+      name: 'Pakkauslistan korjaukset',
+    });
+    expect(splitTitle('ABC-12: Korjaus')).toEqual({ code: 'ABC-12', name: 'Korjaus' });
+    expect(splitTitle('T1 – Palaveri')).toEqual({ code: 'T1', name: 'Palaveri' });
+  });
+
+  it('keeps titles without codes, or with only codes, as they are', () => {
+    expect(splitTitle('Viikkopalaveri')).toEqual({ code: null, name: 'Viikkopalaveri' });
+    expect(splitTitle('GetHome 2 suunnittelu')).toEqual({
+      code: null,
+      name: 'GetHome 2 suunnittelu',
+    });
+    expect(splitTitle('BLI362126')).toEqual({ code: null, name: 'BLI362126' });
   });
 });
 

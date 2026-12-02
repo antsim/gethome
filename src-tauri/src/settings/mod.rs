@@ -37,6 +37,17 @@ impl WeeklyTargets {
     }
 }
 
+/// Color theme of the windows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    /// Follow the macOS appearance.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -52,6 +63,7 @@ pub struct Settings {
     pub timer_window_visible: bool,
     /// Open the day summary automatically when the target is reached.
     pub auto_show_summary: bool,
+    pub theme: Theme,
 }
 
 impl Default for Settings {
@@ -64,6 +76,7 @@ impl Default for Settings {
             window_opacity: MAX_OPACITY,
             timer_window_visible: true,
             auto_show_summary: true,
+            theme: Theme::System,
         }
     }
 }
@@ -181,6 +194,15 @@ mod tests {
         let settings: Settings = serde_json::from_str(r#"{"showSeconds": false}"#).expect("json");
         assert!(!settings.show_seconds);
         assert_eq!(settings.daily_targets, WeeklyTargets::default());
+        assert_eq!(settings.theme, Theme::System);
+    }
+
+    #[test]
+    fn theme_uses_camel_case_names() {
+        let settings: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).expect("json");
+        assert_eq!(settings.theme, Theme::Dark);
+        let json = serde_json::to_value(Settings::default()).expect("json");
+        assert_eq!(json["theme"], "system");
     }
 
     #[test]

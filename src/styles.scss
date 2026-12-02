@@ -1,34 +1,52 @@
 // Global theme. Colors are RGB triplets so that components can apply alpha:
-// `rgb(var(--surface-rgb) / 0.8)`. Follows the macOS light/dark appearance.
+// `rgb(var(--surface-rgb) / 0.8)`. The theme follows the macOS appearance
+// unless the settings pick one: `<html data-theme="light|dark">`.
 
-:root {
-  color-scheme: light dark;
-  --surface-rgb: 250 250 252;
+@mixin light {
+  color-scheme: light;
+  --surface-rgb: 252 252 253;
   --text-rgb: 28 28 30;
-  --muted-rgb: 110 110 118;
+  --muted-rgb: 112 112 120;
   --border-rgb: 160 160 170;
+  // Hairlines and subtle fills: black on light, white on dark.
+  --line-rgb: 0 0 0;
   --accent-rgb: 10 112 220;
-  --break-rgb: 200 110 0;
-  --overtime-rgb: 30 150 70;
+  --break-rgb: 214 120 0;
+  --overtime-rgb: 28 150 72;
   --warning-rgb: 190 70 20;
   --danger-rgb: 200 40 40;
+}
+
+@mixin dark {
+  color-scheme: dark;
+  --surface-rgb: 32 32 35;
+  --text-rgb: 240 240 245;
+  --muted-rgb: 152 152 160;
+  --border-rgb: 90 90 98;
+  --line-rgb: 255 255 255;
+  --accent-rgb: 90 165 255;
+  --break-rgb: 255 172 64;
+  --overtime-rgb: 96 212 126;
+  --warning-rgb: 255 150 90;
+  --danger-rgb: 255 110 110;
+}
+
+:root {
+  @include light;
 
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --surface-rgb: 30 30 32;
-    --text-rgb: 240 240 245;
-    --muted-rgb: 150 150 158;
-    --border-rgb: 90 90 98;
-    --accent-rgb: 80 160 255;
-    --break-rgb: 255 170 60;
-    --overtime-rgb: 90 210 120;
-    --warning-rgb: 255 150 90;
-    --danger-rgb: 255 110 110;
+  :root:not([data-theme='light']) {
+    @include dark;
   }
+}
+
+:root[data-theme='dark'] {
+  @include dark;
 }
 
 html,
@@ -38,4 +56,13 @@ body {
   // The timer window is transparent; the settings window sets its own background.
   background: transparent;
   overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

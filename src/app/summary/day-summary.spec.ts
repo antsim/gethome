@@ -11,8 +11,8 @@ describe('DaySummaryPanel', () => {
     bookedMinutes: 180,
     running: false,
     tasks: [
-      { description: 'Koodaus', workedSecs: 2 * 3600, bookedMinutes: 120 },
-      { description: 'Palaveri', workedSecs: 3600, bookedMinutes: 60 },
+      { description: 'T123 Koodaus', workedSecs: 2 * 3600, bookedMinutes: 120, running: true },
+      { description: 'Palaveri', workedSecs: 3600, bookedMinutes: 60, running: false },
     ],
   };
   let copyToClipboard: ReturnType<typeof vi.fn>;
@@ -24,7 +24,7 @@ describe('DaySummaryPanel', () => {
       providers: [
         {
           provide: TauriCommands,
-          useValue: { getDaySummary: vi.fn().mockResolvedValue(summary), copyToClipboard },
+          useValue: { copyToClipboard },
         },
       ],
     }).compileComponents();
@@ -32,6 +32,7 @@ describe('DaySummaryPanel', () => {
 
   async function render(): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(DaySummaryPanel);
+    fixture.componentRef.setInput('summary', structuredClone(summary));
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -42,6 +43,8 @@ describe('DaySummaryPanel', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('2,0');
     expect(rows[0]).toContain('Koodaus');
+    expect(element.querySelector('.task .code')?.textContent).toBe('T123');
+    expect(element.querySelector('.task.running .live')).not.toBeNull();
     expect(element.textContent).toContain('Yhteensä 3,0 h');
   });
 
@@ -54,6 +57,7 @@ describe('DaySummaryPanel', () => {
 
     expect(copyToClipboard).toHaveBeenCalledWith('Palaveri');
     expect(row.classList).toContain('copied');
+    expect(element.querySelector('.foot')?.textContent).toContain('1 / 2 kopioitu');
   });
 
   it('cannot copy a task without description', async () => {

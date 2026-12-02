@@ -1,81 +1,106 @@
 <main
+  #card
   class="card"
-  [class.expanded]="summaryOpen()"
+  [class.open]="summaryOpen()"
   [attr.data-tone]="view()?.tone ?? 'idle'"
   data-tauri-drag-region
 >
-  @if (summaryOpen()) {
-    <app-day-summary />
-  } @else if (view(); as v) {
-    <div class="row" data-tauri-drag-region>
-      <div class="time" data-tauri-drag-region aria-live="off">{{ v.time }}</div>
-      <div class="controls">
+  <section class="top" data-tauri-drag-region>
+    @if (view(); as v) {
+      <div class="row" data-tauri-drag-region>
+        <div class="time" data-tauri-drag-region aria-live="off">
+          {{ v.time }}<span class="seconds" data-tauri-drag-region>{{ v.seconds }}</span>
+        </div>
         <button
           type="button"
           class="control"
+          [class.primary]="v.tone !== 'overtime'"
           [disabled]="pending() || !v.canControl"
           [attr.aria-label]="v.running ? 'Pysäytä ajastin' : 'Jatka työtä'"
           [title]="v.running ? 'Pysäytä ajastin' : 'Jatka työtä'"
           (click)="toggleTimer()"
         >
-          {{ v.running ? '⏸' : '▶' }}
+          <app-icon [name]="v.running ? 'pause' : 'play'" />
         </button>
         @if (v.canFinish) {
           <button
             type="button"
-            class="control finish"
+            class="control ghost"
             [disabled]="pending()"
             aria-label="Lopeta työpäivä"
             title="Lopeta työpäivä ja näytä kirjaukset"
             (click)="finishDay()"
           >
-            ⏹
+            <app-icon name="flag" />
           </button>
         }
       </div>
-    </div>
 
-    <p class="status" data-tauri-drag-region>
-      <strong data-tauri-drag-region>{{ v.label }}</strong>
-      @if (v.detail) {
-        <span data-tauri-drag-region> · {{ v.detail }}</span>
-      }
-    </p>
+      <p class="status" data-tauri-drag-region>
+        <span class="dot" aria-hidden="true"></span>
+        <strong data-tauri-drag-region>{{ v.label }}</strong>
+        @if (v.detail) {
+          <span data-tauri-drag-region>· {{ v.detail }}</span>
+        }
+      </p>
 
-    <div
-      class="progress"
-      role="progressbar"
-      aria-label="Tehty työaika"
-      [attr.aria-valuenow]="Math.round(v.progress * 100)"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      data-tauri-drag-region
-    >
-      <div class="progress-fill" [style.width.%]="v.progress * 100"></div>
-    </div>
-
-    @if (error() ?? v.warning; as message) {
-      <button type="button" class="warning" title="Avaa asetukset" (click)="openSettings()">
-        ⚠ {{ message }}
-      </button>
-    }
-  } @else {
-    <p class="status" data-tauri-drag-region>Ladataan…</p>
-  }
-
-  @if (!summaryOpen()) {
-    <div class="corner">
-      <button
-        type="button"
-        aria-label="Päivän kirjaukset"
-        title="Päivän kirjaukset"
-        (click)="showSummary()"
+      <div
+        class="progress"
+        role="progressbar"
+        aria-label="Tehty työaika"
+        [attr.aria-valuenow]="Math.round(v.progress * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        data-tauri-drag-region
       >
-        📋
-      </button>
-      <button type="button" aria-label="Asetukset" title="Asetukset" (click)="openSettings()">
-        ⚙
-      </button>
-    </div>
+        <div class="progress-fill" [style.width.%]="v.progress * 100"></div>
+      </div>
+      <p class="meta" data-tauri-drag-region>
+        <span data-tauri-drag-region>{{ v.worked }} tehty</span>
+        <span data-tauri-drag-region>{{ v.target ? v.target + ' tavoite' : 'vapaapäivä' }}</span>
+      </p>
+
+      @if (error() ?? v.warning; as message) {
+        <button type="button" class="warning" title="Avaa asetukset" (click)="openSettings()">
+          <app-icon name="warning" />
+          <span>{{ message }}</span>
+        </button>
+      }
+    } @else {
+      <p class="status" data-tauri-drag-region>Ladataan…</p>
+    }
+  </section>
+
+  <nav class="toolbar" data-tauri-drag-region>
+    <button
+      type="button"
+      class="toggle"
+      [class.on]="summaryOpen()"
+      [attr.aria-expanded]="summaryOpen()"
+      aria-controls="day-summary"
+      [title]="summaryOpen() ? 'Piilota kirjaukset (Esc)' : 'Näytä päivän kirjaukset'"
+      (click)="toggleSummary()"
+    >
+      <app-icon name="list" />
+      Kirjaukset
+      @if (bookedTotal(); as total) {
+        <strong>{{ total }}</strong>
+      }
+      <app-icon class="chevron" [name]="summaryOpen() ? 'chevron-up' : 'chevron-down'" />
+    </button>
+    <span class="spacer" data-tauri-drag-region></span>
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Asetukset"
+      title="Asetukset"
+      (click)="openSettings()"
+    >
+      <app-icon name="gear" />
+    </button>
+  </nav>
+
+  @if (summaryOpen()) {
+    <app-day-summary id="day-summary" [summary]="summary()" (failed)="showError($event)" />
   }
 </main>

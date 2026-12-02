@@ -1,68 +1,34 @@
 :host {
   --surface-alpha: 1;
   display: block;
-  height: 100vh;
   padding: 4px;
   box-sizing: border-box;
 }
 
+// The window height follows the card (see `TimerWindow.fitWindow`). When the
+// window is not yet tall enough, only the task list shrinks and scrolls.
 .card {
-  position: relative;
   box-sizing: border-box;
-  height: 100%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 1px solid rgb(var(--border-rgb) / 0.35);
-  background: rgb(var(--surface-rgb) / var(--surface-alpha));
-  color: rgb(var(--text-rgb));
+  max-height: calc(100vh - 8px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 0.5px solid rgb(var(--line-rgb) / 0.18);
+  background: rgb(var(--surface-rgb) / var(--surface-alpha));
+  color: rgb(var(--text-rgb));
+  font-size: 13px;
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
-}
 
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.time {
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.5px;
-}
-
-.status {
-  margin: 0;
-  font-size: 13px;
-  color: rgb(var(--muted-rgb));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  strong {
-    color: rgb(var(--text-rgb));
+  > * {
+    flex: none;
   }
 }
 
-.progress {
-  height: 4px;
-  border-radius: 2px;
-  background: rgb(var(--muted-rgb) / 0.25);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: rgb(var(--accent-rgb));
-  transition: width 0.5s linear;
+p {
+  margin: 0;
 }
 
 button {
@@ -70,91 +36,245 @@ button {
   color: inherit;
   border: none;
   background: none;
+  padding: 0;
   cursor: pointer;
-}
-
-.control {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgb(var(--accent-rgb) / 0.15);
-  color: rgb(var(--accent-rgb));
-  font-size: 15px;
-
-  &:hover:not(:disabled) {
-    background: rgb(var(--accent-rgb) / 0.28);
-  }
 
   &:disabled {
     opacity: 0.4;
     cursor: default;
   }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--accent-rgb) / 0.6);
+    outline-offset: 1px;
+  }
 }
 
-.warning {
-  padding: 0;
-  text-align: left;
-  font-size: 11px;
-  color: rgb(var(--warning-rgb));
+// ---- timer -------------------------------------------------------------
+
+.top {
+  padding: 12px 14px 10px 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time {
+  flex: 1;
+  min-width: 0;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.card.expanded {
-  justify-content: flex-start;
-  padding: 10px 12px;
-  user-select: text;
-  -webkit-user-select: text;
+.seconds {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  color: rgb(var(--muted-rgb));
 }
 
-.controls {
-  display: flex;
-  gap: 6px;
-}
+.control {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: rgb(var(--accent-rgb) / 0.13);
+  color: rgb(var(--accent-rgb));
+  transition: background 0.15s;
 
-.finish {
-  font-size: 13px;
-}
+  &:hover:not(:disabled) {
+    background: rgb(var(--accent-rgb) / 0.24);
+  }
 
-.corner {
-  position: absolute;
-  right: 6px;
-  bottom: 4px;
-  display: flex;
-  gap: 4px;
+  &.primary {
+    background: rgb(var(--accent-rgb));
+    color: #fff;
 
-  button {
-    font-size: 13px;
+    &:hover:not(:disabled) {
+      background: rgb(var(--accent-rgb) / 0.85);
+    }
+  }
+
+  &.ghost {
+    background: rgb(var(--line-rgb) / 0.06);
     color: rgb(var(--muted-rgb));
-    opacity: 0;
-    transition: opacity 0.15s;
 
-    &:focus-visible {
-      opacity: 1;
+    &:hover:not(:disabled) {
+      background: rgb(var(--line-rgb) / 0.12);
+      color: rgb(var(--text-rgb));
     }
   }
 }
 
-.card:hover .corner button {
-  opacity: 1;
+.status {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: rgb(var(--muted-rgb));
+  white-space: nowrap;
+  overflow: hidden;
+
+  strong {
+    font-weight: 600;
+    color: rgb(var(--text-rgb));
+  }
+
+  span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
-// Break: frozen, greyed-out time and a clearly visible "Tauolla".
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: rgb(var(--accent-rgb));
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18);
+}
+
+.progress {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--line-rgb) / 0.09);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(var(--accent-rgb));
+  transition: width 0.5s linear;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 11px;
+  color: rgb(var(--muted-rgb));
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 11.5px;
+  background: rgb(var(--warning-rgb) / 0.1);
+  color: rgb(var(--warning-rgb));
+
+  span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+// ---- toolbar -------------------------------------------------------------
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 8px 10px;
+}
+
+.spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: rgb(var(--muted-rgb));
+
+  app-icon {
+    font-size: 12px;
+  }
+
+  strong {
+    font-weight: 600;
+    color: rgb(var(--text-rgb));
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:hover,
+  &.on {
+    background: rgb(var(--line-rgb) / 0.06);
+    color: rgb(var(--text-rgb));
+  }
+}
+
+.icon-button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  font-size: 15px;
+  color: rgb(var(--muted-rgb));
+
+  &:hover {
+    background: rgb(var(--line-rgb) / 0.06);
+    color: rgb(var(--text-rgb));
+  }
+}
+
+// ---- summary -------------------------------------------------------------
+
+.card.open {
+  user-select: text;
+  -webkit-user-select: text;
+
+  app-day-summary {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
+// ---- tones -----------------------------------------------------------------
+
+// Break: frozen, greyed-out time and an orange "Tauolla".
 .card[data-tone='break'] {
   .time {
     color: rgb(var(--muted-rgb));
   }
 
+  .dot {
+    background: rgb(var(--break-rgb));
+    box-shadow: 0 0 0 3px rgb(var(--break-rgb) / 0.2);
+  }
+
   .status strong {
     color: rgb(var(--break-rgb));
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
   }
 
   .progress-fill {
-    background: rgb(var(--muted-rgb));
+    background: rgb(var(--muted-rgb) / 0.6);
   }
 }
 
@@ -164,7 +284,17 @@ button {
     color: rgb(var(--overtime-rgb));
   }
 
+  .dot {
+    background: rgb(var(--overtime-rgb));
+    box-shadow: 0 0 0 3px rgb(var(--overtime-rgb) / 0.2);
+  }
+
   .progress-fill {
     background: rgb(var(--overtime-rgb));
   }
+}
+
+.card[data-tone='idle'] .dot {
+  background: rgb(var(--muted-rgb));
+  box-shadow: 0 0 0 3px rgb(var(--muted-rgb) / 0.2);
 }

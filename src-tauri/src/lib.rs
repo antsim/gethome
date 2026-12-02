@@ -35,8 +35,9 @@ pub fn run() -> Result<(), tauri::Error> {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(
             tauri_plugin_window_state::Builder::new()
-                // Visibility is persisted in our own settings.
-                .with_state_flags(StateFlags::POSITION | StateFlags::SIZE)
+                // Visibility is persisted in our own settings,
+                // and the size follows the content.
+                .with_state_flags(StateFlags::POSITION)
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -51,6 +52,7 @@ pub fn run() -> Result<(), tauri::Error> {
             let service = AppService::start(handle)?;
             service.reconcile_autostart(handle);
             let visible = service.settings().timer_window_visible;
+            windows::apply_theme(handle, service.settings().theme);
             app.manage(service);
 
             tray::create(handle, handle_menu_event)?;
@@ -84,6 +86,7 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::is_summary_open,
             commands::show_summary,
             commands::close_summary,
+            commands::fit_timer_window,
             commands::finish_day,
             commands::copy_to_clipboard,
         ])

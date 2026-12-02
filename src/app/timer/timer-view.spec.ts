@@ -19,7 +19,10 @@ function vm(overrides: Partial<TimerViewModel>): TimerViewModel {
 describe('toTimerView', () => {
   it('shows remaining time while working', () => {
     const view = toTimerView(vm({}));
-    expect(view.time).toBe('3:42:15');
+    expect(view.time).toBe('3:42');
+    expect(view.seconds).toBe(':15');
+    expect(view.worked).toBe('3:47');
+    expect(view.target).toBe('7:30');
     expect(view.label).toBe('Työssä');
     expect(view.tone).toBe('working');
     expect(view.progress).toBeCloseTo(0.505, 2);
@@ -35,7 +38,8 @@ describe('toTimerView', () => {
 
   it('shows overtime with a plus sign', () => {
     const view = toTimerView(vm({ status: 'Done', remainingSecs: -720, workedSecs: 27720 }));
-    expect(view.time).toBe('+0:12:00');
+    expect(view.time).toBe('+0:12');
+    expect(view.seconds).toBe(':00');
     expect(view.detail).toBe('+0:12');
     expect(view.progress).toBe(1);
   });
@@ -43,6 +47,7 @@ describe('toTimerView', () => {
   it('disables control without a valid token', () => {
     const view = toTimerView(vm({ status: 'NotStarted', running: false, syncWarning: 'noToken' }));
     expect(view.canControl).toBe(false);
+    expect(toTimerView(vm({ targetSecs: 0 })).target).toBeNull();
     expect(view.canFinish).toBe(false);
     expect(view.warning).toContain('API -token');
   });
