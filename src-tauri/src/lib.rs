@@ -92,15 +92,20 @@ pub fn run() -> Result<(), tauri::Error> {
         ])
         .build(tauri::generate_context!())?;
 
-    app.run(|_app, event| {
+    app.run(|app, event| match event {
         // A tray app keeps running when its last window closes; only an
         // explicit exit (the "Lopeta" menu item) has an exit code.
-        if let RunEvent::ExitRequested {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
+        } => api.prevent_exit(),
+        // Opening the app again from Finder, Spotlight or the Dock while it
+        // runs does not start a second instance on macOS (so the
+        // single-instance callback never fires); it sends a reopen event.
+        // Show the window then, so that the app can be reached even when
+        // macOS does not draw its menu bar item.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show_timer_window(app),
+        _ => {}
     });
     Ok(())
 }
