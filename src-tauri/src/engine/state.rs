@@ -216,6 +216,9 @@ pub enum SyncWarning {
     AuthError,
     /// No API token has been configured yet.
     NoToken,
+    /// The Keychain has not answered yet: macOS is probably asking the user
+    /// whether the app may read the token.
+    KeychainPending,
 }
 
 /// Health of the connection to Toggl.

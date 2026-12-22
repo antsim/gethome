@@ -286,6 +286,18 @@ async fn no_token_reports_warning_without_requests() {
 }
 
 #[tokio::test]
+async fn pending_keychain_warning_is_cleared_when_the_token_arrives() {
+    let mut h = Harness::new().await;
+    mount(&h.server, ENTRIES, json_entries(&[])).await;
+    h.engine.keychain_pending();
+    assert_eq!(h.snapshot().sync.warning, SyncWarning::KeychainPending);
+
+    h.engine.token_changed(None);
+    h.engine.tick().await;
+    assert_eq!(h.snapshot().sync.warning, SyncWarning::None);
+}
+
+#[tokio::test]
 async fn manual_refresh_is_throttled() {
     let mut h = Harness::new().await;
     mount(&h.server, ENTRIES, json_entries(&[])).await;

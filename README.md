@@ -61,9 +61,14 @@ Build a release version (`.app` and `.dmg`):
 npm run bundle
 ```
 
-The bundle is written to `src-tauri/target/release/bundle/`. The app is not
-signed, so the first time you open it, right-click it in Finder and choose
-*Open*.
+The bundle is written to `src-tauri/target/release/bundle/`. Copy the app to
+`/Applications`. It is only ad-hoc signed (not notarized), so the first time
+you open it, right-click it in Finder and choose *Open*.
+
+Every build has a new signature, so after installing one macOS asks whether
+the app may use the API key saved in the Keychain. Enter your login password
+and choose *Always Allow*. Until then the app shows *Salli pääsy macOS:n
+avainnippuun*.
 
 ### Setting the API key
 

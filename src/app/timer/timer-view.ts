@@ -34,7 +34,7 @@ export function toTimerView(vm: TimerViewModel): TimerView {
   const seconds = full.slice(split);
   const progress =
     vm.targetSecs > 0 ? Math.min(1, vm.workedSecs / vm.targetSecs) : vm.workedSecs > 0 ? 1 : 0;
-  const canControl = vm.syncWarning !== 'noToken' && vm.syncWarning !== 'authError';
+  const canControl = !['noToken', 'authError', 'keychainPending'].includes(vm.syncWarning);
 
   const canFinish = vm.status !== 'NotStarted' && canControl;
   const base = {
@@ -89,5 +89,7 @@ function warningText(vm: TimerViewModel): string | null {
       return 'API-token hylätty – tarkista asetukset';
     case 'noToken':
       return 'Aseta Toggl API -token asetuksissa';
+    case 'keychainPending':
+      return 'Salli pääsy macOS:n avainnippuun';
   }
 }

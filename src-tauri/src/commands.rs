@@ -60,8 +60,9 @@ pub async fn set_api_token(
     service.set_api_token(token).await
 }
 
+/// Async, i.e. off the main thread: the Keychain may stop to ask the user.
 #[tauri::command]
-pub fn clear_api_token(service: State<'_, AppService>) -> CommandResult<()> {
+pub async fn clear_api_token(service: State<'_, AppService>) -> CommandResult<()> {
     service.clear_api_token()
 }
 

@@ -44,6 +44,8 @@ pub const SUMMARY_VISIBILITY_EVENT: &str = "summary-visibility";
 
 const TICK: Duration = Duration::from_secs(1);
 const COMMAND_QUEUE: usize = 16;
+/// How long the Keychain may take before the UI says it is being waited for.
+const KEYCHAIN_GRACE: Duration = Duration::from_secs(3);
 
 type Reply<T> = oneshot::Sender<T>;
 
@@ -84,40 +86,44 @@ pub struct AppService {
     snapshot: watch::Receiver<EngineSnapshot>,
     settings: watch::Sender<Settings>,
     repository: SettingsRepository,
-    secrets: Box<dyn SecretStore>,
+    secrets: Arc<dyn SecretStore>,
     /// Serializes settings writes (window toggles and the settings window).
     settings_write: Mutex<()>,
     summary: Mutex<SummaryState>,
 }
 
 impl AppService {
-    /// Loads settings and the token and starts the background tasks.
+    /// Loads settings and starts the background tasks. The token is loaded
+    /// in the background (see [`load_token_in_background`]).
     pub fn start(app: &AppHandle) -> Result<Self, AppError> {
         let repository = SettingsRepository::open(app)?;
         let settings = repository.load_settings();
         let account = repository.load_account();
-        let secrets: Box<dyn SecretStore> =
-            Box::new(KeychainStore::new(app.config().identifier.clone()));
+        let secrets: Arc<dyn SecretStore> =
+            Arc::new(KeychainStore::new(app.config().identifier.clone()));
 
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let client = Arc::new(TogglClient::new(clock.clone())?);
-        match secrets.load_token() {
-            Ok(token) => client.set_token(token),
-            Err(err) => log::error!("could not read API token: {err}"),
-        }
 
+        let workspace_id = account.map(|a| a.workspace_id);
         let engine = SyncEngine::new(
             client.clone(),
             clock.clone(),
             PollConfig::default(),
             settings.time_zone(),
-            account.map(|a| a.workspace_id),
+            workspace_id,
         );
         let snapshot = engine.subscribe();
         let (settings_tx, settings_rx) = watch::channel(settings);
         let (commands, command_rx) = mpsc::channel(COMMAND_QUEUE);
 
         tauri::async_runtime::spawn(run_engine(engine, command_rx));
+        load_token_in_background(
+            secrets.clone(),
+            client.clone(),
+            commands.clone(),
+            workspace_id,
+        );
         tauri::async_runtime::spawn(run_ui(
             app.clone(),
             clock.clone(),
@@ -313,17 +319,20 @@ impl AppService {
         }
     }
 
-    /// Validates the token against Toggl, then stores it in the Keychain.
+    /// Validates the token against Toggl, uses it and stores it in the Keychain.
     pub async fn set_api_token(&self, token: String) -> Result<Account, AppError> {
         let token = token.trim().to_owned();
         if token.is_empty() {
             return Err(AppError::EmptyToken);
         }
         let account = self.client.verify_token(&token).await?;
-        self.secrets.save_token(&token)?;
-        self.repository.save_account(Some(&account))?;
-        self.client.set_token(Some(token));
+        // Take the token into use before saving it: the Keychain may stop to
+        // ask the user, and the app should work meanwhile.
+        self.client.set_token(Some(token.clone()));
         self.send(EngineCommand::TokenChanged(Some(account.workspace_id)));
+        let secrets = self.secrets.clone();
+        tauri::async_runtime::spawn_blocking(move || secrets.save_token(&token)).await??;
+        self.repository.save_account(Some(&account))?;
         Ok(account)
     }
 
@@ -406,12 +415,51 @@ fn view_model(snapshot: &EngineSnapshot, settings: &Settings, clock: &dyn Clock)
     )
 }
 
+/// Reads the token from the Keychain on its own thread and hands it to the
+/// engine.
+///
+/// The read blocks for as long as macOS shows its "wants to use your
+/// confidential information" prompt, which it does when the app's signature
+/// is not the one that saved the token (every rebuild of an ad-hoc signed
+/// app). On the main thread that would stop the app before it has a menu bar
+/// item or a window.
+fn load_token_in_background(
+    secrets: Arc<dyn SecretStore>,
+    client: Arc<TogglClient>,
+    commands: mpsc::Sender<EngineCommand>,
+    workspace_id: Option<i64>,
+) {
+    std::thread::spawn(move || {
+        match secrets.load_token() {
+            // A token saved in the settings in the meantime is newer.
+            Ok(_) if client.has_token() => return,
+            Ok(token) => client.set_token(token),
+            Err(err) => log::error!("could not read API token: {err}"),
+        }
+        if commands
+            .blocking_send(EngineCommand::TokenChanged(workspace_id))
+            .is_err()
+        {
+            log::error!("engine stopped before the API token was read");
+        }
+    });
+}
+
 async fn run_engine(mut engine: SyncEngine, mut commands: mpsc::Receiver<EngineCommand>) {
+    // Nothing is synced before the first `TokenChanged`, i.e. before the
+    // Keychain has answered.
+    let mut token_known = false;
+    let keychain_grace = tokio::time::sleep(KEYCHAIN_GRACE);
+    tokio::pin!(keychain_grace);
     let mut ticker = tokio::time::interval(TICK);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
     loop {
         tokio::select! {
-            _ = ticker.tick() => engine.tick().await,
+            _ = ticker.tick(), if token_known => engine.tick().await,
+            () = &mut keychain_grace, if !token_known && !keychain_grace.is_elapsed() => {
+                log::warn!("still waiting for the Keychain to return the API token");
+                engine.keychain_pending();
+            }
             command = commands.recv() => match command {
                 None => break,
                 Some(EngineCommand::Refresh(reply)) => {
@@ -424,6 +472,7 @@ async fn run_engine(mut engine: SyncEngine, mut commands: mpsc::Receiver<EngineC
                     let _ = reply.send(engine.resume_timer().await);
                 }
                 Some(EngineCommand::TokenChanged(workspace_id)) => {
+                    token_known = true;
                     engine.token_changed(workspace_id);
                     engine.tick().await;
                 }
@@ -465,5 +514,66 @@ async fn run_ui(
         if let Some(service) = app.try_state::<AppService>() {
             service.update_summary(&app, &vm, &settings);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc as std_mpsc;
+
+    use super::*;
+    use crate::engine::SyncWarning;
+    use crate::settings::secrets::SecretError;
+
+    /// Blocks like the Keychain does while macOS asks the user for access.
+    struct PromptingStore(Mutex<std_mpsc::Receiver<Option<String>>>);
+
+    impl SecretStore for PromptingStore {
+        fn load_token(&self) -> Result<Option<String>, SecretError> {
+            let answer = self.0.lock().expect("lock").recv();
+            Ok(answer.expect("answer"))
+        }
+        fn save_token(&self, _: &str) -> Result<(), SecretError> {
+            Ok(())
+        }
+        fn delete_token(&self) -> Result<(), SecretError> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn keychain_prompt_does_not_block_startup() {
+        let (answer, prompt) = std_mpsc::channel();
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        let client = Arc::new(TogglClient::new(clock.clone()).expect("client"));
+        let engine = SyncEngine::new(
+            client.clone(),
+            clock,
+            PollConfig::default(),
+            chrono_tz::Europe::Helsinki,
+            None,
+        );
+        let mut snapshot = engine.subscribe();
+        let (commands, command_rx) = mpsc::channel(COMMAND_QUEUE);
+        tokio::spawn(run_engine(engine, command_rx));
+        load_token_in_background(
+            Arc::new(PromptingStore(Mutex::new(prompt))),
+            client.clone(),
+            commands.clone(),
+            None,
+        );
+
+        // Unanswered: the engine runs and says what it is waiting for.
+        snapshot.changed().await.expect("engine");
+        let warning = snapshot.borrow_and_update().sync.warning;
+        assert_eq!(warning, SyncWarning::KeychainPending);
+
+        // Answered (here: nothing stored): normal operation starts.
+        answer.send(None).expect("send");
+        snapshot
+            .wait_for(|s| s.sync.warning == SyncWarning::NoToken)
+            .await
+            .expect("engine");
+        assert!(!client.has_token());
     }
 }
