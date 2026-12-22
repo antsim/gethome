@@ -421,6 +421,12 @@ impl SyncEngine {
         self.publish();
     }
 
+    /// Tells the UI that the token is still being read from the Keychain.
+    /// Cleared by [`Self::token_changed`].
+    pub fn keychain_pending(&mut self) {
+        self.set_warning(SyncWarning::KeychainPending);
+    }
+
     pub fn set_time_zone(&mut self, tz: Tz) {
         if tz != self.tz {
             self.tz = tz;

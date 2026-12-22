@@ -383,3 +383,9 @@ Päivän päätteeksi tunnit kirjataan Togglesta yrityksen omaan järjestelmää
 **Avaaminen uudelleen (macOS 27)**
 
 - Kun sovellus avataan uudelleen Finderista, Spotlightista tai Dockista sen ollessa käynnissä, macOS ei käynnistä toista instanssia vaan lähettää reopen-tapahtuman (`RunEvent::Reopen`). Silloin kelluva ikkuna näytetään. Näin sovellukseen pääsee käsiksi, vaikka macOS ei piirtäisi sen menu bar -kuvaketta (macOS 27 jättää ad hoc -allekirjoitettujen ja `/Applications`-kansion ulkopuolelta ajettujen sovellusten kuvakkeita joskus piirtämättä).
+
+**Avainnipun luku taustalla (macOS 27)**
+
+- Token luetaan avainnipusta omassa säikeessään, eikä käynnistys odota sitä. macOS kysyy avainnipun käyttölupaa aina, kun sovelluksen allekirjoitus on eri kuin tokenin tallentaneella versiolla, eli ad hoc -allekirjoituksella jokaisen uuden käännöksen jälkeen. Luku odottaa vastausta. Aiemmin se tehtiin pääsäikeessä ennen menu bar -kuvakkeen ja ikkunan luontia, joten sovellus oli käynnissä mutta mitään ei näkynyt. Kysely voi myös jäädä macOS 27:ssä kokonaan piirtymättä.
+- Jos avainnippu ei vastaa kolmessa sekunnissa, `syncWarning` on `keychainPending` (_Salli pääsy macOS:n avainnippuun_). Synkronointi alkaa, kun vastaus tulee tai käyttäjä syöttää tokenin uudelleen asetuksissa.
+- Paketti allekirjoitetaan ad hoc -allekirjoituksella (`signingIdentity: "-"`). Ilman sitä vain linkkeri allekirjoitti binäärin, eikä allekirjoituksessa ollut sovelluksen tunnistetta eikä `Info.plist`iä.

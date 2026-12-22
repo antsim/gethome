@@ -51,4 +51,10 @@ describe('toTimerView', () => {
     expect(view.canFinish).toBe(false);
     expect(view.warning).toContain('API -token');
   });
+
+  it('asks to allow Keychain access while the token is being read', () => {
+    const view = toTimerView(vm({ syncWarning: 'keychainPending' }));
+    expect(view.warning).toContain('avainnippuun');
+    expect(view.canControl).toBe(false);
+  });
 });

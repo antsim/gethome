@@ -5,7 +5,8 @@
 
 export type TimerStatus = 'NotStarted' | 'Working' | 'OnBreak' | 'Done';
 
-export type SyncWarning = 'none' | 'rateLimited' | 'offline' | 'authError' | 'noToken';
+export type SyncWarning =
+  'none' | 'rateLimited' | 'offline' | 'authError' | 'noToken' | 'keychainPending';
 
 /** Payload of the `timer-state` event (`engine/compute.rs`). */
 export interface TimerViewModel {
